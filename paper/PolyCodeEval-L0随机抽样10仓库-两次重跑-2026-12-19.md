@@ -237,3 +237,188 @@ docker rm -f cceval-l0-worker
 - 两次生成本身有随机性；即使配置相同，也不会得到完全相同的结果。
 
 因此，这批复跑应表述为：**相同 benchmark 任务、相同模型别名和相近 CLI 版本的抽样重复实验**；不能宣称为论文结果的严格逐比特复现。
+
+## 11. 评测规划与命令
+
+### 11.1 评测结果目录
+
+评测结果统一放在 `evalresults/cli_20260526_sample10/`，与生成目录一一对应：
+
+| 生成目录 | 评测结果目录 |
+|---|---|
+| `outputs/cli_20260526_sample10/l0_cc_rep1` | `evalresults/cli_20260526_sample10/l0_cc_rep1` |
+| `outputs/cli_20260526_sample10/l0_cc_rep2` | `evalresults/cli_20260526_sample10/l0_cc_rep2` |
+| `outputs/cli_20260526_sample10/l0_codex_rep1` | `evalresults/cli_20260526_sample10/l0_codex_rep1` |
+| `outputs/cli_20260526_sample10/l0_codex_rep2` | `evalresults/cli_20260526_sample10/l0_codex_rep2` |
+| `outputs/cli_20260526_sample10/l1_cc_rep1` | `evalresults/cli_20260526_sample10/l1_cc_rep1` |
+| `outputs/cli_20260526_sample10/l1_cc_rep2` | `evalresults/cli_20260526_sample10/l1_cc_rep2` |
+| `outputs/cli_20260526_sample10/l1_codex_rep1` | `evalresults/cli_20260526_sample10/l1_codex_rep1` |
+| `outputs/cli_20260526_sample10/l1_codex_rep2` | `evalresults/cli_20260526_sample10/l1_codex_rep2` |
+
+这 8 个评测目录已预先创建（空目录）。每个评测目录最终包含：
+
+```text
+evalresults/cli_20260526_sample10/<arm>/
+├── summary.json
+└── {language}/
+    └── {project}/
+        └── L0_{project}.json 或 L1_{project}.json
+```
+
+### 11.2 生成完成情况（2026-12-20 检查时）
+
+- `l0_cc_rep1`：生成 6/10，失败 4 个（4 个任务写入了 `failures.json`）。
+- `l0_cc_rep2`：生成 6/10，失败 4 个。
+- `l0_codex_rep1`：生成 10/10，**可完整评测**。
+- `l0_codex_rep2`：检查时仍在运行，尚未完成，暂不要评测。
+- `l1_cc_rep1`、`l1_cc_rep2`、`l1_codex_rep1`、`l1_codex_rep2`：还没有生成结果。
+
+CC 的 4 个失败任务为 `java/idcenter`、`cpp/graph-cpp`、`cpp/tinyexpr-plusplus`、`javascript/jest-core`。
+
+对 CC 的两套评测，建议仍然按全部 10 个任务跑：缺失的 4 个生成输出会被评测器当成空提交并计为失败，这样分母仍为 10，和论文全量结果里把生成失败计入结果的口径一致。如果只想看成功生成的任务，请只把实际存在的任务传给 `--task`，不要和全 10 个任务的结果混在一起。
+
+### 11.3 启动评测（4×2=8 个输出文件夹，每个一条命令）
+
+`scripts/run_l0_eval.py` 和 `scripts/run_l1_eval.py` 的 `--task` 已改成可以一次传入多个任务目录。因此每个生成文件夹只需要一条命令，不再需要逐任务循环。
+
+先在同一终端执行第 3 节的公共准备（加载 `.env`、定义 `L0_TASKS` / `L1_TASKS`），然后按下面的命令分别评测。
+
+**当前可以直接启动的 L0 评测：**
+
+```bash
+# l0_cc_rep1
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_cc_rep1/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l0_cc_rep1 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+
+# l0_cc_rep2
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_cc_rep2/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l0_cc_rep2 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+
+# l0_codex_rep1
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_codex_rep1/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l0_codex_rep1 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+```
+
+**等生成完成后启动：**
+
+```bash
+# l0_codex_rep2
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_codex_rep2/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l0_codex_rep2 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+
+# l1_cc_rep1
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_cc_rep1/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l1_cc_rep1 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+
+# l1_cc_rep2
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_cc_rep2/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l1_cc_rep2 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+
+# l1_codex_rep1
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_codex_rep1/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l1_codex_rep1 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+
+# l1_codex_rep2
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_codex_rep2/generated_outputs \
+  --output evalresults/cli_20260526_sample10/l1_codex_rep2 \
+  --judge-provider openai --judge-model gpt-5.4 --workers 4
+```
+
+### 11.4 评测注意
+
+- **不要评测还没生成的目录**：空目录会被当成生成失败的提交写入 result JSON；之后即使补上生成结果，同一评测目录下的结果也会因为缓存而被跳过。
+- 评测跑的是 `precomputed:<生成目录>/generated_outputs`，每个 arm 必须用对应的生成目录，不能混用。
+- 论文对齐的 judge 命令里显式写的是 `--judge-model gpt-5.4`。当前 `.env` 里的 `OPENAI_MODEL` 是 `gpt-5.4-mini`，如果省略 `--judge-model` 会用到 mini，Faithfulness/Architecture 数字就不一致。
+- 如果只检查 Build/Test，不跑 judge，在命令里加 `--correctness-only`，并且务必换一个独立的评测目录名（例如 `..._correctness_only`）；否则之后在同一目录做完整评分时，缓存会跳过 F/A/H。
+- 评测运行器每次完成一个任务都会重写该评测目录的 `summary.json`；等 10 个任务都结束后，该目录的 `summary.json` 才是完整的 10 任务汇总。
+- 中断后直接重跑同一条命令即可：已有且 schema 当前的结果会被复用，不会重复评测。
+- 评测用 `docker run --rm` 创建独立临时容器，不会停止或删除正在运行的生成容器；但会争用 CPU 和 API，建议等 `l0_codex_rep2` 生成完成后再扩大并行度。
+
+### 11.5 只评测正确性（4×2=8 条命令）
+
+只跑 Build/Test/Correctness，不调用 LLM judge，因此不使用 `--judge-model`，统一加 `--correctness-only`。
+
+结果单独放在 `evalresults/correctness_only/cli_20260526_sample10/<arm>/`，不要和之后做四维评分的 `evalresults/cli_20260526_sample10/<arm>/` 混用，避免正确性结果被缓存后跳过 F/A/H。
+
+先在同一终端执行第 3 节的公共准备（加载 `.env`、定义 `L0_TASKS` / `L1_TASKS`）。
+
+```bash
+# 1. L0 × Claude Code rep1
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_cc_rep1/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l0_cc_rep1 \
+  --correctness-only --workers 4
+
+# 2. L0 × Claude Code rep2
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_cc_rep2/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l0_cc_rep2 \
+  --correctness-only --workers 4
+
+# 3. L0 × Codex rep1
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_codex_rep1/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l0_codex_rep1 \
+  --correctness-only --workers 4
+
+# 4. L0 × Codex rep2（生成完成后再运行）
+caffeinate -di python3 scripts/run_l0_eval.py \
+  --task "${L0_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l0_codex_rep2/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l0_codex_rep2 \
+  --correctness-only --workers 4
+
+# 5. L1 × Claude Code rep1（生成完成后再运行）
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_cc_rep1/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l1_cc_rep1 \
+  --correctness-only --workers 4
+
+# 6. L1 × Claude Code rep2（生成完成后再运行）
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_cc_rep2/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l1_cc_rep2 \
+  --correctness-only --workers 4
+
+# 7. L1 × Codex rep1（生成完成后再运行）
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_codex_rep1/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l1_codex_rep1 \
+  --correctness-only --workers 4
+
+# 8. L1 × Codex rep2（生成完成后再运行）
+caffeinate -di python3 scripts/run_l1_eval.py \
+  --task "${L1_TASKS[@]}" \
+  --solver precomputed:outputs/cli_20260526_sample10/l1_codex_rep2/generated_outputs \
+  --output evalresults/correctness_only/cli_20260526_sample10/l1_codex_rep2 \
+  --correctness-only --workers 4
+```
