@@ -1,6 +1,6 @@
-# PolyCodeEval L0 CC / Codex 各两次重复：正确性评测与论文对照
+# PolyCodeEval L0 CC / Codex / ChatDev GPT-5.4：正确性评测与论文对照
 
-- 更新日期：2026-12-25
+- 更新日期：2026-12-27
 - 层级：L0
 - 样本：随机抽样的 10 个仓库（seed `100787779832677908`）
 - CLI 版本：Claude Code `2.1.177`、Codex `0.139.0`
@@ -9,6 +9,7 @@
 - 评测目录：`evalresults/correctness_only/cli_20260614_sample10/l0_{cc,codex}_rep{1,2}`
 - 论文同 10 仓库基线：CC `finalresults/L0/cc_l0_full_sonnet_eval_new`，Codex `finalresults/L0/codex_l0_full_gpt54_eval`（旧存档原值）
 - 说明：论文基线旧日志没有记录实际 CLI 版本。本表只给逐任务结果，不含 F/A/H。
+- 追加（2026-12-27）：ChatDev + GPT-5.4 的 rep1/rep2 对照，见文末。
 
 ## 逐任务对比
 
@@ -34,3 +35,27 @@
 \* `python/Hybrid_Images` 的 `test_details` 有重复计数：原始 41/68，按测试名去重后为 41/55（14 个失败）。论文两列和 Codex rep2 使用原始 41/68，本表按原始值显示。
 
 † 论文 CC 的 `java/idcenter` 只记录了 26/31 个测试，而论文 Codex 和当前测试套件是 78 个；两者可能不是同一测试版本。
+
+## ChatDev GPT-5.4 对照（2026-12-27 补）
+
+- 生成目录：`outputs/chatdev_20260614_sample10/l0_chatdev_gpt54_rep{1,2}`
+- 评测目录：`evalresults/correctness_only/chatdev_20260614_sample10/l0_chatdev_gpt54_rep{1,2}`
+- 论文同 10 仓库基线：`finalresults/L0/chatdev_l0_full_gpt54_eval`
+- 评测模式：`--correctness-only`
+- 生成情况：rep1 生成 10/10；rep2 生成 8/10，`cpp/graph-cpp`、`cpp/tinyexpr-plusplus` 在生成阶段分别因 API 超时/连接错误失败，没有生成输出。
+- 正确性 Full：论文 ChatDev GPT-5.4、rep1、rep2 均为 1/10。
+
+| 仓库 | ChatDev 论文 GPT-5.4 | ChatDev rep1 | ChatDev rep2 |
+| --- | --- | --- | --- |
+| `python/Hybrid_Images` | OK 54/55 ✗ | OK 54/55 ✗ | OK 54/55 ✗ |
+| `java/idcenter` | Build 失败 | Build 失败 | Build 失败 |
+| `go/alice` | OK 30/30 ✓ | OK 29/30 ✗ | OK 29/30 ✗ |
+| `go/go-nanoid` | Build 失败 | Build 失败 | Build 失败 |
+| `go/gobreaker` | Build 失败 | OK 34/34 ✓ | OK 34/34 ✓ |
+| `go/xid` | Build 失败 | Build 失败 | Build 失败 |
+| `cpp/graph-cpp` | Build 失败 | OK 68/72 ✗ | 未生成 |
+| `cpp/tinyexpr-plusplus` | OK 49/53 ✗ | Build 失败 | 未生成 |
+| `javascript/jest-core` | OK 19/27 ✗ | OK 19/27 ✗ | OK 19/27 ✗ |
+| `javascript/mitt` | Build 失败 | Build 失败 | Build 失败 |
+
+‡ rep2 的 `cpp/graph-cpp`、`cpp/tinyexpr-plusplus` 在评测目录中有 `compile_error` 记录，但原因是生成阶段没有产出，评测按空提交计失败；表中按生成状态记为“未生成”。
